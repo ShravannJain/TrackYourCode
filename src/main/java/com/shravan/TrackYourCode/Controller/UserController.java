@@ -5,6 +5,8 @@ import com.shravan.TrackYourCode.Repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/user")
 public class UserController {
@@ -15,7 +17,7 @@ public class UserController {
         return userRepository.save(user);
     }
     @GetMapping
-    public String Status(){
-        return "working";
+    public List<User> getAllUser(){
+        return userRepository.findAll();
     }
 }
