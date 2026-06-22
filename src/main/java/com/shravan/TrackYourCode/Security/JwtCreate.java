@@ -3,7 +3,9 @@ package com.shravan.TrackYourCode.Security;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import org.springframework.stereotype.Component;
-
+import io.jsonwebtoken.security.Keys;
+import java.security.Key;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
@@ -11,12 +13,15 @@ public class JwtCreate {
     public String mySecret = "MysecretKeyforLearningPurpose12345678910";
 
     //    Generating token for the user
+    private Key getKey(){
+        return  Keys.hmacShaKeyFor(mySecret.getBytes(StandardCharsets.UTF_8));
+    }
     public String generateToken(String username) {
         return Jwts.builder()
                 .setSubject(username)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 10))
-                .signWith(SignatureAlgorithm.HS256, mySecret)
+                .signWith(getKey(),SignatureAlgorithm.HS256)
                 .compact();
     }
 
@@ -25,7 +30,7 @@ public class JwtCreate {
 
     public String extractUsername(String token) {
         return Jwts.parserBuilder()
-                .setSigningKey(mySecret)
+                .setSigningKey(getKey())
                 .build()
                 .parseClaimsJws(token)
                 .getBody()
@@ -38,7 +43,7 @@ public class JwtCreate {
 
     public boolean isTokenExpired(String token) {
         return Jwts.parserBuilder()
-                .setSigningKey(mySecret)
+                .setSigningKey(getKey())
                 .build()
                 .parseClaimsJws(token)
                 .getBody()
