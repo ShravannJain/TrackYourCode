@@ -6,5 +6,5 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class userValidate {
     @Autowired
     private UserRepository userRepository;
-    public
+
 }

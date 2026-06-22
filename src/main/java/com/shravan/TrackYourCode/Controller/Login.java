@@ -17,7 +17,8 @@ public class Login {
     private UserRepository userRepository;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
+    private  PasswordEncoder passwordEncoder;
+
 
  @PostMapping("/login")
     public String login(@RequestBody User user){
@@ -27,13 +28,12 @@ public class Login {
           return "user not found";
       }
       User store_user=dbuser.get();
-
-      if(store_user.getPasswordHash().equals(user.getPasswordHash())){
-        return "login success";
+      if(passwordEncoder.matches(user.getPasswordHash(),store_user.getPasswordHash())){
+          return "Login success";
       }
 
+ return "error while login";
 
 
-      return null;
  }
 }
