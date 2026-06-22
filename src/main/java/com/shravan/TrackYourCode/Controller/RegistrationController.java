@@ -10,7 +10,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/user")
-public class UserController {
+public class RegistrationController {
     @Autowired
     private UserRepository userRepository;
 
@@ -22,8 +22,6 @@ public class UserController {
         user.setPasswordHash(passwordEncoder.encode(curr_pass));
 
         return userRepository.save(user);
-
-
     }
     @GetMapping
     public List<User> getAllUser(){

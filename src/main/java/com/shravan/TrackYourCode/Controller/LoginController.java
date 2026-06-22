@@ -12,7 +12,7 @@ import java.util.Optional;
 
 @RestController
 
-public class Login {
+public class LoginController {
     @Autowired
     private UserRepository userRepository;
 
@@ -29,11 +29,9 @@ public class Login {
       }
       User store_user=dbuser.get();
       if(passwordEncoder.matches(user.getPasswordHash(),store_user.getPasswordHash())){
-          return "Login success";
+          return "LoginController success";
       }
 
  return "error while login";
-
-
  }
 }
