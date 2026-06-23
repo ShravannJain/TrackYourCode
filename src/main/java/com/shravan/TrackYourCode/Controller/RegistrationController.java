@@ -20,14 +20,10 @@ public class RegistrationController {
 
 
     @PostMapping
-    public ResponseEntity<String> createUser(@RequestBody User user){
+    public ResponseEntity<String> createUser(@RequestBody User user) {
 
         registerService.RegisterUser(user);
         return ResponseEntity.ok("user register success");
-    }
-    @GetMapping
-    public List<User> getAllUser(){
-        return userRepository.findAll();
     }
 
 }

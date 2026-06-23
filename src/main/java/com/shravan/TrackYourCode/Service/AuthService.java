@@ -23,10 +23,16 @@ public class AuthService {
 
 
     public String validateUser(User user){
-        Optional<User> dbUser= userRepository.findByUsername(user.getUsername());
-
+        if(user.getUsername()==null || user.getPasswordHash()==null){
+            throw new IllegalArgumentException("Invalid username or password");
+        }
+        if(user.getPasswordHash().trim().isEmpty() || user.getUsername().trim().isEmpty()){
+            throw  new IllegalArgumentException("Invalid username or password");
+        }
+        String trimmerUsername=user.getUsername().trim();
+        Optional<User> dbUser= userRepository.findByUsername(trimmerUsername);
         if(dbUser.isEmpty()){
-            return "no user found";
+            throw new IllegalArgumentException("Invalid username of password");
         }
         User store_detail= dbUser.get();
         if(passwordEncoder.matches(user.getPasswordHash(),store_detail.getPasswordHash()))
@@ -34,6 +40,6 @@ public class AuthService {
             return jwtCreate.generateToken(store_detail.getUsername());
         }
 
-    return "invalid password";
+    return "Invalid username or password";
     }
 }
