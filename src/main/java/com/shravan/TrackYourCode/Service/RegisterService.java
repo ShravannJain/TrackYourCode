@@ -20,14 +20,24 @@ public class RegisterService {
 
     public String RegisterUser(User user){
 
-        Optional<User> check_user=userRepository.findByUsername(user.getUsername());
-        ;
-        if(check_user.isPresent()){
-            return "user already exists";
+        if(user.getUsername()==null || user.getUsername().trim().isEmpty()){
+            throw new IllegalArgumentException("Username is required");
         }
-        
-        String encoded_password= passwordEncoder.encode(user.getPasswordHash());
-        user.setPasswordHash(encoded_password);
+        if(user.getEmail()==null || user.getEmail().trim().isEmpty()){
+            throw new IllegalArgumentException("Email is required");
+        }
+        if(user.getPasswordHash()==null || user.getPasswordHash().trim().isEmpty()){
+            throw new IllegalArgumentException("Password is required");
+        }
+        if(user.getPasswordHash().length()<8){
+            throw new IllegalArgumentException("password length must be above 8");
+        }
+        Optional<User> dbuser= userRepository.findByUsername(user.getUsername());
+        if(dbuser.isPresent()){
+            throw new IllegalArgumentException("user already exists");
+        }
+        String encoded_pass = passwordEncoder.encode(user.getPasswordHash());
+        user.setPasswordHash(encoded_pass);
         userRepository.save(user);
         return "user registered success";
     }
