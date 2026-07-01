@@ -13,9 +13,9 @@ public class WebSocketConfig  implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry){
-            registry.addEndpoint("/ws")
-                    .setAllowedOriginPatterns("*")
-                    .withSockJS();  // .withSockJS() is for compatibility , if the browser doenst support web socket,
+        registry.addEndpoint("/ws")
+                .setAllowedOriginPatterns("http://localhost:5173")
+                .withSockJS();  // .withSockJS() is for compatibility , if the browser doenst support web socket,
                                                                 // then roll back to default polling or streaming method idk.
     }
 
