@@ -1,6 +1,7 @@
 package com.shravan.TrackYourCode.Config;
 
 import com.shravan.TrackYourCode.Security.JwtFilter;
+import com.shravan.TrackYourCode.Security.OAuth2LoginSuccessHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
