@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { Flame, Clock, Trophy, GitCommit, ChevronRight } from "lucide-react";
+
 
 const PLATFORM_META = {
   LEETCODE: {
@@ -73,7 +75,8 @@ function PlatformLogo({ code }) {
   );
 }
 
-export default function Dashboard() {
+export default function Dashboard({ isLoggedIn }) {
+  const navigate = useNavigate();
   const [range, setRange] = useState("daily");
   const [activeTab, setActiveTab] = useState("Overview");
   const [log, setLog] = useState(() => [
@@ -159,6 +162,16 @@ export default function Dashboard() {
           display: flex; align-items: center; justify-content: center;
           font-size: 11px; font-weight: 700; color: #052e16;
         }
+
+        /* ── Sign in button ── */
+        .ct-signin-btn {
+          display: flex; align-items: center; gap: 6px;
+          font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600;
+          color: #052e16; background: var(--green);
+          border: none; border-radius: 7px; padding: 7px 14px;
+          cursor: pointer; transition: filter 0.15s;
+        }
+        .ct-signin-btn:hover { filter: brightness(1.08); }
 
         /* ── Hero ── */
         .ct-hero {
@@ -316,10 +329,23 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <div className="ct-user-chip">
-            <span>@rishi99876</span>
-            <div className="ct-avatar">R</div>
-          </div>
+
+          {/* Sign in vs Download extension, based on auth state */}
+          {isLoggedIn ? (
+            <button
+              className="ct-signin-btn"
+              onClick={() => navigate("/download")}
+            >
+              Download extension
+            </button>
+          ) : (
+            <button
+              className="ct-signin-btn"
+              onClick={() => navigate("/login")}
+            >
+              Sign in
+            </button>
+          )}
         </div>
 
         {/* Hero */}
