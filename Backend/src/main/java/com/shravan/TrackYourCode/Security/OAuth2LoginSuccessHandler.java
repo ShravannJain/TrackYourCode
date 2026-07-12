@@ -30,20 +30,19 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
         String email = oauthUser.getAttribute("email");
 
-        // Find existing user by email, or create a new one
+
         User user = userRepository.findByEmail(email)
                 .orElseGet(() -> {
                     User newUser = new User();
                     newUser.setEmail(email);
-                    newUser.setUsername(email); // simplest unique value to reuse as username
-                    newUser.setPasswordHash(null); // no password, since they logged in via Google
+                    newUser.setUsername(email);
+                    newUser.setPasswordHash(null);
                     return userRepository.save(newUser);
                 });
 
-        // Generate the same kind of JWT your normal login already uses
         String jwt = jwtCreate.generateToken(user.getUsername());
 
-        // Send the browser back to React with the token attached
+
         response.sendRedirect("http://localhost:5173/oauth-callback?token=" + jwt);
     }
 }
