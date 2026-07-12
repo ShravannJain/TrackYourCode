@@ -1,24 +1,26 @@
 {
-    "manifest_version": 2,
-    "name": "CodeTrack",
-    "version": "1.0",
-    "description": "Track your coding activity in real time",
-    "permissions": ["storage", "activeTab", "http://localhost:8080/*", "https://leetcode.com/*"],
-    "background": {
-        "scripts": ["background.js"]
-    },
-    "content_scripts": [
-        {
-            "matches": ["https://leetcode.com/*"],
-            "js": ["content.js"]
-        }
-    ],
-    "browser_action": {
-        "default_popup": "popup.html"
-    },
-    "browser_specific_settings": {
-        "gecko": {
-            "id": "codetrack@shravan.dev"
-        }
+  "manifest_version": 2,
+  "name": "TrackYourCode",
+  "version": "1.0",
+  "description": "Track LeetCode activity",
+
+  "permissions": [
+    "https://leetcode.com/*",
+    "http://localhost:8080/*"
+  ],
+
+  "background": {
+    "scripts": ["background.js"]
+  },
+
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/problems/*"
+      ],
+      "js": [
+        "content.js"
+      ]
     }
+  ]
 }
