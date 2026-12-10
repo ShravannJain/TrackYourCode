@@ -1,10 +1,15 @@
 {
   "manifest_version": 2,
   "name": "TrackYourCode",
-  "version": "1.0",
-  "description": "Track LeetCode activity",
+  "version": "1.1",
+  "description": "Tracks how much code you type on LeetCode and sends it to the TrackYourCode leaderboard.",
+
+  "browser_specific_settings": {
+    "gecko": { "id": "trackyourcode@shravan.dev" }
+  },
 
   "permissions": [
+    "storage",
     "https://leetcode.com/*",
     "http://localhost:8080/*"
   ],
@@ -13,14 +18,15 @@
     "scripts": ["background.js"]
   },
 
+  "browser_action": {
+    "default_title": "TrackYourCode",
+    "default_popup": "popup.html"
+  },
+
   "content_scripts": [
     {
-      "matches": [
-        "https://leetcode.com/problems/*"
-      ],
-      "js": [
-        "content.js"
-      ]
+      "matches": ["https://leetcode.com/problems/*"],
+      "js": ["content.js"]
     }
   ]
 }

@@ -1,0 +1,25 @@
+{
+  "name": "trackyourcode",
+  "displayName": "TrackYourCode",
+  "description": "Counts the code you type and sends it to the TrackYourCode leaderboard.",
+  "version": "0.1.0",
+  "publisher": "trackyourcode",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "trackyourcode.setToken", "title": "TrackYourCode: Set Token" }
+    ],
+    "configuration": {
+      "title": "TrackYourCode",
+      "properties": {
+        "trackYourCode.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8080",
+          "description": "URL of the TrackYourCode server."
+        }
+      }
+    }
+  }
+}

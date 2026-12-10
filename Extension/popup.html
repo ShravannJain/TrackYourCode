@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { width: 290px; padding: 14px; font: 13px system-ui, sans-serif; background: #0d1117; color: #fff; }
+    h1 { font-size: 15px; margin: 0 0 10px; color: #4ade80; }
+    label { display: block; margin: 10px 0 4px; color: #768390; font-size: 11px; text-transform: uppercase; }
+    input { width: 100%; box-sizing: border-box; padding: 7px; background: #1c2128; color: #fff; border: 1px solid #2d333b; border-radius: 6px; }
+    button { margin-top: 12px; width: 100%; padding: 8px; background: #4ade80; color: #052e16; border: 0; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    #status { margin-top: 8px; color: #768390; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <h1>&gt;_ TrackYourCode</h1>
+  <label for="token">Your token (starts with ctk_)</label>
+  <input id="token" type="password" placeholder="ctk_..." />
+  <label for="apiUrl">Server URL</label>
+  <input id="apiUrl" type="text" placeholder="http://localhost:8080" />
+  <button id="save">Save</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

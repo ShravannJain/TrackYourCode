@@ -2,6 +2,7 @@ package com.shravan.TrackYourCode.Security;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import io.jsonwebtoken.security.Keys;
 import java.security.Key;
@@ -10,7 +11,8 @@ import java.util.Date;
 
 @Component
 public class JwtCreate {
-    public String mySecret = "MysecretKeyforLearningPurpose12345678910";
+    @Value("${app.jwt.secret}")
+    private String mySecret;
 
     //    Generating token for the user
     private Key getKey(){

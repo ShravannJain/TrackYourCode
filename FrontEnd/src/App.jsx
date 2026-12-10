@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom"
 import LoginPage from "./components/LoginPage"
 import Dashboard from "./components/Dashboard"
 import OAuthCallback from "./components/OAuthCallback"
+import DownloadPage from "./components/DownloadPage"
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"))
@@ -21,8 +22,7 @@ function App() {
         path="/oauth-callback"
         element={<OAuthCallback onLogin={() => setIsLoggedIn(true)} />}
       />
-      {/* Add this route once your download page is ready:
-      <Route path="/download" element={<DownloadPage />} /> */}
+      <Route path="/download" element={<DownloadPage />} />
     </Routes>
   )
 }

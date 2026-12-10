@@ -1,6 +1,6 @@
 package com.shravan.TrackYourCode.Config;
 
-
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
@@ -9,20 +9,22 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 
 @Configuration
 @EnableWebSocketMessageBroker
-public class WebSocketConfig  implements WebSocketMessageBrokerConfigurer {
+public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    @Value("${app.allowed-origins}")
+    private String[] allowedOrigins;
 
     @Override
-    public void registerStompEndpoints(StompEndpointRegistry registry){
+    public void registerStompEndpoints(StompEndpointRegistry registry) {
+        // SockJS endpoint also exposes a plain WebSocket at /ws/websocket (what the frontend uses)
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("http://localhost:5173")
-                .withSockJS();  // .withSockJS() is for compatibility , if the browser doenst support web socket,
-                                                                // then roll back to default polling or streaming method idk.
+                .setAllowedOriginPatterns(allowedOrigins)
+                .withSockJS();
     }
 
     @Override
-    public void configureMessageBroker(MessageBrokerRegistry registry){
+    public void configureMessageBroker(MessageBrokerRegistry registry) {
         registry.enableSimpleBroker("/topic");
         registry.setApplicationDestinationPrefixes("/app");
     }
-
 }

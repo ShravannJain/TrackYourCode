@@ -1,184 +1,128 @@
-console.clear();
+// Runs on https://leetcode.com/problems/*
+// Counts characters the user actually TYPES in the code editor (pastes are never counted),
+// measures active typing time, and reports it periodically + on every submission.
+const api = typeof browser !== "undefined" ? browser : chrome;
 
-console.log("🚀 TrackYourCode Started");
+const FLUSH_EVERY_MS = 60 * 1000;
+const IDLE_GAP_MS = 5000;
 
-// -----------------------------
-// State
-// -----------------------------
-
-let alreadySent = false;
-let currentProblemSlug = getProblemSlug();
-
-let activeTime = 0;
+let slug = getProblemSlug();
+let chars = 0;
+let activeMs = 0;
 let lastKeyTime = 0;
+let lastResultKey = "";
 
-// -----------------------------
-// Track Active Coding Time
-// -----------------------------
+// ---------- typing tracking ----------
+document.addEventListener("keydown", (e) => {
+    if (!e.target || !e.target.closest || !e.target.closest(".monaco-editor")) return;
 
-document.addEventListener("keydown", () => {
     const now = Date.now();
-
-    if (lastKeyTime !== 0 && (now - lastKeyTime) < 5000) {
-        activeTime += (now - lastKeyTime);
+    if (lastKeyTime !== 0 && now - lastKeyTime < IDLE_GAP_MS) {
+        activeMs += now - lastKeyTime;
     }
-
     lastKeyTime = now;
-});
 
-// -----------------------------
-// Detect Problem Change
-// -----------------------------
+    // Ctrl/Cmd combos (paste, copy, undo...) are not typing. Holding a key (repeat) is ignored too.
+    if (e.ctrlKey || e.metaKey || e.repeat) return;
 
-setInterval(() => {
-
-    const slug = getProblemSlug();
-
-    if (slug !== currentProblemSlug) {
-
-        currentProblemSlug = slug;
-        alreadySent = false;
-        activeTime = 0;
-        lastKeyTime = 0;
-
-        console.log("📄 Switched to:", getProblemName());
+    if (e.key.length === 1 || e.key === "Enter" || e.key === "Tab") {
+        chars += 1;
     }
+}, true);
 
+// ---------- sending ----------
+function flush(status, problemSlug) {
+    const s = problemSlug || slug;
+    const seconds = Math.round(activeMs / 1000);
+
+    if (status === "CODING" && chars === 0 && seconds === 0) return;
+
+    api.runtime.sendMessage({
+        type: "activity",
+        payload: {
+            platform: "LEETCODE",
+            problem: getProblemName(s),
+            language: getLanguage(),
+            status: status,
+            charsTyped: chars,
+            activeSeconds: seconds
+        }
+    });
+
+    chars = 0;
+    activeMs = 0;
+    lastKeyTime = 0;
+}
+
+setInterval(() => flush("CODING"), FLUSH_EVERY_MS);
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush("CODING");
+});
+window.addEventListener("pagehide", () => flush("CODING"));
+
+// LeetCode is a single-page app: detect navigation to another problem
+setInterval(() => {
+    const now = getProblemSlug();
+    if (now !== slug) {
+        flush("CODING", slug);   // credit the old problem first
+        slug = now;
+        lastResultKey = "";
+    }
 }, 1000);
 
-// -----------------------------
-// Helpers
-// -----------------------------
+// ---------- submission detection ----------
+function readResult() {
+    const el = document.querySelector('[data-e2e-locator="submission-result"]');
+    if (!el) return null;
+    const text = (el.innerText || "").trim();
 
-function getProblemSlug() {
-    return window.location.pathname.split("/")[2] || "";
-}
+    if (text.includes("Accepted")) return { el, status: "SOLVED", text };
 
-function getProblemName() {
-
-    const slug = getProblemSlug();
-
-    if (!slug)
-        return "Unknown";
-
-    return slug
-        .split("-")
-        .map(word =>
-            word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
-}
-
-function getLanguage() {
-
-    const supportedLanguages = [
-        "Java",
-        "C++",
-        "Python",
-        "Python3",
-        "JavaScript",
-        "TypeScript",
-        "Go",
-        "Rust",
-        "Kotlin",
-        "Swift",
-        "C#",
-        "PHP",
-        "Ruby"
-    ];
-
-    const elements = document.querySelectorAll("*");
-
-    for (const element of elements) {
-
-        const text = element.textContent.trim();
-
-        if (supportedLanguages.includes(text)) {
-            return text;
-        }
-    }
-
-    return "Unknown";
-}
-
-function getStatus() {
-
-    const body = document.body.innerText;
-
-    if (body.includes("Accepted"))
-        return "SOLVED";
-
-    if (
-        body.includes("Wrong Answer") ||
-        body.includes("Runtime Error") ||
-        body.includes("Compile Error") ||
-        body.includes("Time Limit Exceeded") ||
-        body.includes("Memory Limit Exceeded") ||
-        body.includes("Output Limit Exceeded")
-    ) {
-        return "ATTEMPTED";
-    }
+    const failures = ["Wrong Answer", "Runtime Error", "Compile Error", "Time Limit Exceeded",
+        "Memory Limit Exceeded", "Output Limit Exceeded"];
+    if (failures.some((f) => text.includes(f))) return { el, status: "ATTEMPTED", text };
 
     return null;
 }
 
-// -----------------------------
-// Main Detection Logic
-// -----------------------------
+let pending = false;
+const observer = new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    setTimeout(() => {
+        pending = false;
+        const r = readResult();
+        if (!r) return;
 
-function detectSubmission() {
+        // dedupe: same result node + same text = same submission
+        const key = slug + "|" + r.text + "|" + (r.el.dataset.tycId || (r.el.dataset.tycId = String(Date.now())));
+        if (key === lastResultKey) return;
+        lastResultKey = key;
 
-    if (alreadySent)
-        return;
+        flush(r.status);
+    }, 300);
+});
+observer.observe(document.body, { childList: true, subtree: true });
 
-    const status = getStatus();
-
-    if (!status)
-        return;
-
-    alreadySent = true;
-
-    const activity = {
-
-        problem: getProblemName(),
-
-        language: getLanguage(),
-
-        status: status,
-
-        platform: "LEETCODE",
-
-        url: window.location.href,
-
-        timeSpentSeconds: Math.round(activeTime / 1000),
-
-        detectedAt: new Date().toISOString()
-
-    };
-
-    console.log("==========================================");
-    console.log("✅ Activity Detected");
-    console.table(activity);
-    console.log("==========================================");
-
-    browser.runtime.sendMessage(activity);
+// ---------- helpers ----------
+function getProblemSlug() {
+    return window.location.pathname.split("/")[2] || "";
 }
 
-// -----------------------------
-// Observe DOM Changes
-// -----------------------------
+function getProblemName(s) {
+    const title = document.title.replace(/\s*-\s*LeetCode.*$/i, "").trim();
+    if (title && s === getProblemSlug()) return title;
+    return (s || "Unknown").split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
 
-const observer = new MutationObserver(() => {
+function getLanguage() {
+    const supported = ["Java", "C++", "Python", "Python3", "JavaScript", "TypeScript", "Go", "Rust",
+        "Kotlin", "Swift", "C#", "PHP", "Ruby", "C", "Scala", "Dart"];
 
-    detectSubmission();
-
-});
-
-observer.observe(document.body, {
-
-    childList: true,
-
-    subtree: true
-
-});
-
-console.log("👀 Observer Started");
+    for (const b of document.querySelectorAll("button")) {
+        const t = b.textContent.trim();
+        if (supported.includes(t)) return t;
+    }
+    return "Unknown";
+}

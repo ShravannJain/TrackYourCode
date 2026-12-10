@@ -8,7 +8,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name="Activities")
+@Table(name = "activity_events")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -17,20 +17,27 @@ public class Activity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id",nullable = false)
-    private  User user;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Platform platform;
 
     private String language;
+    private String problem;
 
-    private Integer durationMinutes;
-    private Integer durationHours;
     @Enumerated(EnumType.STRING)
-    private  Status status;
+    @Column(nullable = false)
+    private Status status;
 
-    private LocalDateTime solvedAt;
+    /** characters typed by hand (pastes excluded by the trackers) */
+    private long charsTyped;
 
+    /** seconds of active typing */
+    private int activeSeconds;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
 }

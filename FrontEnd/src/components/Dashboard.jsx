@@ -1,67 +1,40 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { Client } from "@stomp/stompjs";
 import { Flame, Clock, Trophy, GitCommit, ChevronRight } from "lucide-react";
-
+import { API, authHeaders } from "../api";
 
 const PLATFORM_META = {
-  LEETCODE: {
-    label: "LeetCode",
-    logo: "https://leetcode.com/favicon.ico",
-  },
-  CODEFORCES: {
-    label: "Codeforces",
-    logo: "https://codeforces.org/favicon.ico",
-  },
-  CODECHEF: {
-    label: "CodeChef",
-    logo: "https://www.codechef.com/favicon.ico",
-  },
-  VSCODE: {
-    label: "VS Code",
-    logo: "https://code.visualstudio.com/favicon.ico",
-  },
+  LEETCODE: { label: "LeetCode", logo: "https://leetcode.com/favicon.ico" },
+  CODEFORCES: { label: "Codeforces", logo: "https://codeforces.org/favicon.ico" },
+  CODECHEF: { label: "CodeChef", logo: "https://www.codechef.com/favicon.ico" },
+  VSCODE: { label: "VS Code", logo: "https://code.visualstudio.com/favicon.ico" },
 };
 
-const LEADERBOARD = {
-  daily: [
-    { rank: 1, user: "rishi99876", time: "1h 25m", platforms: ["VSCODE"] },
-    { rank: 2, user: "vinit_xx_kumar", time: "58m", platforms: ["LEETCODE"] },
-    { rank: 3, user: "pantharshit007", time: "44m", platforms: ["LEETCODE", "CODEFORCES"] },
-    { rank: 4, user: "dixxhant", time: "31m", platforms: ["CODECHEF"] },
-    { rank: 5, user: "lovelin", time: "19m", platforms: ["VSCODE"] },
-    { rank: 6, user: "dunkelkron", time: "12m", platforms: ["CODEFORCES"] },
-    { rank: 7, user: "iamcodeblooded", time: "6m", platforms: ["LEETCODE"] },
-  ],
-  weekly: [
-    { rank: 1, user: "pantharshit007", time: "9h 40m", platforms: ["LEETCODE", "CODEFORCES"] },
-    { rank: 2, user: "rishi99876", time: "8h 05m", platforms: ["VSCODE"] },
-    { rank: 3, user: "dixxhant", time: "6h 52m", platforms: ["CODECHEF"] },
-    { rank: 4, user: "vinit_xx_kumar", time: "5h 18m", platforms: ["LEETCODE"] },
-    { rank: 5, user: "lovelin", time: "3h 44m", platforms: ["VSCODE"] },
-    { rank: 6, user: "iamcodeblooded", time: "2h 10m", platforms: ["LEETCODE"] },
-    { rank: 7, user: "dunkelkron", time: "1h 02m", platforms: ["CODEFORCES"] },
-  ],
-};
-
-const LOG_POOL = [
-  { user: "rishi99876", status: "solved", problem: "Two Sum", platform: "LEETCODE" },
-  { user: "pantharshit007", status: "attempted", problem: "Segment Tree Range Query", platform: "CODEFORCES" },
-  { user: "dixxhant", status: "solved", problem: "Snakes and Ladders", platform: "CODECHEF" },
-  { user: "vinit_xx_kumar", status: "solved", problem: "Merge Intervals", platform: "LEETCODE" },
-  { user: "lovelin", status: "attempted", problem: "index.js", platform: "VSCODE" },
-  { user: "dunkelkron", status: "solved", problem: "Binary Lifting", platform: "CODEFORCES" },
-  { user: "iamcodeblooded", status: "solved", problem: "Course Schedule II", platform: "LEETCODE" },
-];
-
-const STREAK_DAYS = 12;
 const STREAK_TOTAL_SLOTS = 20;
+const VERBS = { SOLVED: "solved", ATTEMPTED: "attempted", CODING: "coded" };
+const MARKS = { SOLVED: "+", ATTEMPTED: "−", CODING: "·" };
 
-function timestamp() {
-  return new Date().toTimeString().slice(0, 8);
+function fmtTime(sec) {
+  sec = sec || 0;
+  if (sec < 60) return `${sec}s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
+  return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+}
+
+function fmtChars(n) {
+  n = n || 0;
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
+function clock(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return d.toTimeString().slice(0, 8);
 }
 
 function PlatformLogo({ code }) {
   const meta = PLATFORM_META[code];
+  if (!meta) return null;
   return (
     <img
       src={meta.logo}
@@ -78,25 +51,68 @@ function PlatformLogo({ code }) {
 export default function Dashboard({ isLoggedIn }) {
   const navigate = useNavigate();
   const [range, setRange] = useState("daily");
+  const [platform, setPlatform] = useState("ALL");
   const [activeTab, setActiveTab] = useState("Overview");
-  const [log, setLog] = useState(() => [
-    { id: 0, t: timestamp(), ...LOG_POOL[0] },
-    { id: 1, t: timestamp(), ...LOG_POOL[3] },
-  ]);
-  const idRef = useRef(2);
+  const [rows, setRows] = useState([]);
+  const [log, setLog] = useState([]);
+  const [me, setMe] = useState(null);
+  const [error, setError] = useState(null);
+  const [tick, setTick] = useState(0); // bump to refetch after a live event
 
+  // leaderboard
   useEffect(() => {
-    const interval = setInterval(() => {
-      const pick = LOG_POOL[Math.floor(Math.random() * LOG_POOL.length)];
-      setLog((prev) => {
-        const next = [{ id: idRef.current++, t: timestamp(), ...pick }, ...prev];
-        return next.slice(0, 8);
-      });
-    }, 4200);
-    return () => clearInterval(interval);
+    let cancelled = false;
+    const q = new URLSearchParams({ range });
+    if (platform !== "ALL") q.set("platform", platform);
+    fetch(`${API}/leaderboard?${q}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => { if (!cancelled) { setRows(d); setError(null); } })
+      .catch(() => { if (!cancelled) setError("Can't reach the server"); });
+    return () => { cancelled = true; };
+  }, [range, platform, tick]);
+
+  // my stats
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let cancelled = false;
+    fetch(`${API}/me/stats`, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled) setMe(d); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isLoggedIn, tick]);
+
+  // initial activity feed
+  useEffect(() => {
+    fetch(`${API}/activity/recent`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setLog(d.slice(0, 10)))
+      .catch(() => {});
   }, []);
 
-  const rows = LEADERBOARD[range];
+  // live updates over WebSocket
+  useEffect(() => {
+    const client = new Client({
+      brokerURL: API.replace(/^http/, "ws") + "/ws/websocket",
+      reconnectDelay: 5000,
+      onConnect: () => {
+        client.subscribe("/topic/activities", (msg) => {
+          const ev = JSON.parse(msg.body);
+          setLog((prev) => [ev, ...prev].slice(0, 10));
+          setTick((t) => t + 1);
+        });
+      },
+    });
+    client.activate();
+    return () => { client.deactivate(); };
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("token");
+    window.location.href = "/";
+  };
+
+  const streak = me ? me.streakDays : 0;
 
   return (
     <div className="ct-root">
@@ -236,14 +252,14 @@ export default function Dashboard({ isLoggedIn }) {
 
         /* leaderboard */
         .ct-lb-header {
-          display: grid; grid-template-columns: 38px 1fr 100px 70px;
+          display: grid; grid-template-columns: 38px 1fr 80px 90px 80px;
           gap: 10px; padding: 10px 18px;
           font-family: 'JetBrains Mono', monospace; font-size: 10px;
           color: var(--fg-dim); text-transform: uppercase; letter-spacing: 0.08em;
           border-bottom: 1px solid var(--border);
         }
         .ct-lb-row {
-          display: grid; grid-template-columns: 38px 1fr 100px 70px;
+          display: grid; grid-template-columns: 38px 1fr 80px 90px 80px;
           align-items: center; gap: 10px; padding: 13px 18px;
           border-bottom: 1px solid var(--border); transition: background 0.15s;
         }
@@ -289,6 +305,9 @@ export default function Dashboard({ isLoggedIn }) {
         .ct-log-mark { font-weight: 700; }
         .ct-log-mark.solved { color: var(--green); }
         .ct-log-mark.attempted { color: var(--red); }
+        .ct-log-mark.coding { color: var(--blue, #60a5fa); }
+        .ct-ghost { background: transparent !important; color: var(--fg-dim) !important; border: 1px solid var(--border) !important; margin-left: 8px; }
+        .ct-empty { padding: 22px 16px; color: var(--fg-dim); font-size: 13px; text-align: center; }
         .ct-log-text { color: var(--fg); line-height: 1.5; }
         .ct-log-text .dim { color: var(--fg-dim); }
         .ct-log-text b { color: var(--fg); font-weight: 500; }
@@ -316,7 +335,7 @@ export default function Dashboard({ isLoggedIn }) {
         <div className="ct-topbar">
           <div className="ct-brand">
             <div className="ct-brand-icon">&gt;_</div>
-            <span className="ct-brand-name">CodeTrack</span>
+            <span className="ct-brand-name">TrackYourCode</span>
           </div>
           <div className="ct-tabs">
             {["Overview", "Leaderboard", "Activity Log"].map((t) => (
@@ -330,19 +349,15 @@ export default function Dashboard({ isLoggedIn }) {
             ))}
           </div>
 
-          {/* Sign in vs Download extension, based on auth state */}
           {isLoggedIn ? (
-            <button
-              className="ct-signin-btn"
-              onClick={() => navigate("/download")}
-            >
-              Download extension
-            </button>
+            <div>
+              <button className="ct-signin-btn" onClick={() => navigate("/download")}>
+                Get extension &amp; token
+              </button>
+              <button className="ct-signin-btn ct-ghost" onClick={logout}>Sign out</button>
+            </div>
           ) : (
-            <button
-              className="ct-signin-btn"
-              onClick={() => navigate("/login")}
-            >
+            <button className="ct-signin-btn" onClick={() => navigate("/login")}>
               Sign in
             </button>
           )}
@@ -350,18 +365,25 @@ export default function Dashboard({ isLoggedIn }) {
 
         {/* Hero */}
         <div className="ct-hero">
-          <div className="ct-prompt"><span>$</span>codetrack --status</div>
+          <div className="ct-prompt"><span>$</span>trackyourcode --status</div>
           <div className="ct-hero-line">
-            <em>3 sessions</em> tracked today &middot; 1h 25m focused &middot; rank #1 today
+            {me ? (
+              <>
+                <em>{fmtChars(me.charsToday)} chars</em> typed today &middot; {fmtTime(me.secondsToday)} focused
+                &middot; rank {me.rankToday ? `#${me.rankToday}` : "–"} today
+              </>
+            ) : (
+              <>Sign in and install the extension to start competing</>
+            )}
           </div>
           <div className="ct-streak-row">
             <span className="ct-streak-label">
               <Flame size={12} color="#fbbf24" />
-              {STREAK_DAYS}-day streak
+              {streak}-day streak
             </span>
             <div className="ct-squares">
               {Array.from({ length: STREAK_TOTAL_SLOTS }).map((_, i) => (
-                <span key={i} className={`ct-sq ${i < STREAK_DAYS ? "on" : ""}`} />
+                <span key={i} className={`ct-sq ${i < streak ? "on" : ""}`} />
               ))}
             </div>
           </div>
@@ -370,10 +392,10 @@ export default function Dashboard({ isLoggedIn }) {
         {/* Stat cards */}
         <div className="ct-stats">
           {[
-            { label: "Focus Time", value: "1h 25m", sub: "+18m vs yesterday", icon: <Clock size={14} /> },
-            { label: "Solved Today", value: "4", sub: "1 attempted, unresolved", icon: <GitCommit size={14} /> },
-            { label: "Streak", value: "12 days", sub: "longest: 27 days", icon: <Flame size={14} /> },
-            { label: "Today's Rank", value: "#1", sub: "of 7 tracked users", icon: <Trophy size={14} /> },
+            { label: "Chars Typed", value: me ? fmtChars(me.charsToday) : "—", sub: me ? "today" : "sign in to see yours", icon: <GitCommit size={14} /> },
+            { label: "Focus Time", value: me ? fmtTime(me.secondsToday) : "—", sub: "active typing today", icon: <Clock size={14} /> },
+            { label: "Solved Today", value: me ? String(me.solvedToday) : "—", sub: "accepted submissions", icon: <Flame size={14} /> },
+            { label: "Today's Rank", value: me && me.rankToday ? `#${me.rankToday}` : "—", sub: me ? `of ${me.totalUsersToday} tracked users` : "sign in to see yours", icon: <Trophy size={14} /> },
           ].map(({ label, value, sub, icon }) => (
             <div className="ct-stat" key={label}>
               <div className="ct-stat-header">
@@ -393,21 +415,38 @@ export default function Dashboard({ isLoggedIn }) {
           <div className="ct-panel">
             <div className="ct-panel-head">
               <span className="ct-panel-title"><Trophy size={15} /> Leaderboard</span>
-              <div className="ct-toggle">
-                {["daily", "weekly"].map((r) => (
-                  <button
-                    key={r}
-                    className={`ct-toggle-btn ${range === r ? "active" : ""}`}
-                    onClick={() => setRange(r)}
-                  >
-                    {r}
-                  </button>
-                ))}
+              <div style={{ display: "flex", gap: 8 }}>
+                <div className="ct-toggle">
+                  {["ALL", "LEETCODE", "VSCODE"].map((p) => (
+                    <button
+                      key={p}
+                      className={`ct-toggle-btn ${platform === p ? "active" : ""}`}
+                      onClick={() => setPlatform(p)}
+                    >
+                      {p === "ALL" ? "all" : PLATFORM_META[p].label}
+                    </button>
+                  ))}
+                </div>
+                <div className="ct-toggle">
+                  {["daily", "weekly", "all"].map((r) => (
+                    <button
+                      key={r}
+                      className={`ct-toggle-btn ${range === r ? "active" : ""}`}
+                      onClick={() => setRange(r)}
+                    >
+                      {r === "all" ? "all-time" : r}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="ct-lb-header">
-              <span>Pos</span><span>User</span><span>Platform</span><span>Time</span>
+              <span>Pos</span><span>User</span><span>Platform</span><span>Chars</span><span>Time</span>
             </div>
+            {error && <div className="ct-empty">{error}</div>}
+            {!error && rows.length === 0 && (
+              <div className="ct-empty">No activity yet — be the first on the board.</div>
+            )}
             {rows.map((r) => (
               <div className={`ct-lb-row ${r.rank === 1 ? "gold" : ""}`} key={r.user}>
                 <span className="ct-lb-rank">{String(r.rank).padStart(2, "0")}</span>
@@ -418,7 +457,8 @@ export default function Dashboard({ isLoggedIn }) {
                 <span className="ct-lb-logos">
                   {r.platforms.map((p) => <PlatformLogo code={p} key={p} />)}
                 </span>
-                <span className="ct-lb-time">{r.time}</span>
+                <span className="ct-lb-time">{fmtChars(r.chars)}</span>
+                <span className="ct-lb-time">{fmtTime(r.seconds)}</span>
               </div>
             ))}
           </div>
@@ -434,12 +474,14 @@ export default function Dashboard({ isLoggedIn }) {
             <div className="ct-log-body">
               {log.map((l) => (
                 <div className="ct-log-row" key={l.id}>
-                  <span className="ct-log-time">{l.t}</span>
-                  <span className={`ct-log-mark ${l.status}`}>{l.status === "solved" ? "+" : "−"}</span>
+                  <span className="ct-log-time">{clock(l.createdAt)}</span>
+                  <span className={`ct-log-mark ${String(l.status).toLowerCase()}`}>{MARKS[l.status]}</span>
                   <span className="ct-log-text">
-                    <span className="dim">@{l.user}</span> {l.status}{" "}
+                    <span className="dim">@{l.user}</span> {VERBS[l.status]}{" "}
                     <b>{l.problem}</b>{" "}
-                    <span className="dim">({PLATFORM_META[l.platform].label})</span>
+                    <span className="dim">
+                      ({PLATFORM_META[l.platform]?.label || l.platform}) · {l.charsTyped} chars
+                    </span>
                   </span>
                 </div>
               ))}
